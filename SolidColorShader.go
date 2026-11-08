@@ -11,6 +11,9 @@ func NewSolidColorShader(matrix Matrix, color Color, thickness float64) *SolidCo
 	return &SolidColorShader{matrix, color, thickness}
 }
 
+func (s *SolidColorShader) GetMatrix() Matrix  { return s.Matrix }
+func (s *SolidColorShader) SetMatrix(m Matrix) { s.Matrix = m 
+}
 func (s *SolidColorShader) Vertex(v Vertex) Vertex {
 	extrudedPosition := v.Position.Add(v.Normal.MulScalar(s.Thickness))
 	v.Output = s.Matrix.MulPositionW(extrudedPosition)

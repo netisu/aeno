@@ -44,6 +44,11 @@ type Context struct {
 	locks        []sync.Mutex
 }
 
+type Transformable interface {
+	GetMatrix() Matrix
+	SetMatrix(Matrix)
+}
+
 func NewContext(width, height int, shader Shader) *Context {
 	dc := &Context{}
 	dc.Width = width
@@ -113,7 +118,7 @@ func (dc *Context) rasterize(v0, v1, v2 Vertex, s0, s1, s2 Vector, fromObject *O
 	x1 := int(max.X)
 	y0 := int(min.Y)
 	y1 := int(max.Y)
-	
+
 	p := Vector{float64(x0) + 0.5, float64(y0) + 0.5, 0}
 	w00 := edge(s1, s2, p)
 	w01 := edge(s2, s0, p)
@@ -151,7 +156,7 @@ func (dc *Context) rasterize(v0, v1, v2 Vertex, s0, s1, s2 Vector, fromObject *O
 
 				// Early depth test
 				if !dc.ReadDepth || bz <= dc.DepthBuffer[i] {
-					
+
 					// Interpolate
 					b := VectorW{b0 * r0, b1 * r1, b2 * r2, 0}
 					b.W = 1 / (b.X + b.Y + b.Z)
@@ -191,7 +196,7 @@ func (dc *Context) setPixel(x, y int, c Color, pix []uint8, i int) {
 	if dc.AlphaBlend && c.A < 1 {
 		sr, sg, sb, sa := c.NRGBA().RGBA()
 		a := (0xffff - sa) * 0x101
-		
+
 		dr := uint32(pix[i+0])
 		dg := uint32(pix[i+1])
 		db := uint32(pix[i+2])
@@ -255,7 +260,7 @@ func (dc *Context) drawClippedTriangle(v0, v1, v2 Vertex, fromObject *Object) {
 
 	if dc.Wireframe {
 		dc.wireframe(v0, v1, v2, s0, s1, s2, fromObject)
-		return 
+		return
 	}
 	dc.rasterize(v0, v1, v2, s0, s1, s2, fromObject)
 }
@@ -292,7 +297,7 @@ func (dc *Context) DrawLine(l *Line, fromObject *Object) {
 		}
 		return
 	}
-	
+
 	dc.drawClippedLine(v1, v2, fromObject)
 }
 
@@ -301,7 +306,7 @@ func (dc *Context) DrawMesh(mesh *Mesh, fromObject *Object) {
 	// Use logical CPUs
 	wn := runtime.NumCPU()
 	wg.Add(wn)
-	
+
 	// Batch processing for less goroutine overhead
 	for wi := 0; wi < wn; wi++ {
 		go func(wi int) {
@@ -318,19 +323,12 @@ func (dc *Context) DrawMesh(mesh *Mesh, fromObject *Object) {
 }
 
 func (dc *Context) DrawObject(o *Object) {
-	if s, ok := dc.Shader.(*PhongShader); ok {
-		prev := s.Matrix
-		s.Matrix = s.Matrix.Mul(o.Matrix)
+	if t, ok := dc.Shader.(Transformable); ok {
+		prev := t.GetMatrix()
+		t.SetMatrix(prev.Mul(o.Matrix))
 		dc.DrawMesh(o.Mesh, o)
-		s.Matrix = prev
-	} else if s, ok := dc.Shader.(*ToonShader); ok {
-		prev := s.Matrix
-		s.Matrix = s.Matrix.Mul(o.Matrix)
-		dc.DrawMesh(o.Mesh, o)
-		s.Matrix = prev
-	} else {
-		dc.DrawMesh(o.Mesh, o)
+		t.SetMatrix(prev)
+		return
 	}
-
+	dc.DrawMesh(o.Mesh, o)
 }
-

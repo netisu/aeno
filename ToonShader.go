@@ -43,6 +43,9 @@ func NewToonShader(matrix Matrix, lightDir, cameraPosition Vector, ambient, diff
 	}
 }
 
+func (s *ToonShader) GetMatrix() Matrix  { return s.Matrix }
+func (s *ToonShader) SetMatrix(m Matrix) { s.Matrix = m }
+
 func (s *ToonShader) Vertex(v Vertex) Vertex {
 	v.Output = s.Matrix.MulPositionW(v.Position)
 	normalMatrix := s.Matrix.Inverse().Transpose()
